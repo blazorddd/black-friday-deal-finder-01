@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Real Deal: Black Friday 2026</title>
+<meta name="description" content="Black Friday 2026 deals, each price checked at its store on 27 Nov 2026, with an honest is-it-really-a-deal signal.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap masthead-in">
+    <div>
+      <p class="kicker">Black Friday 2026 · Prices checked 27 Nov 2026</p>
+      <h1>The Real Deal</h1>
+      <p class="tagline">Every price checked. Every deal verified.</p>
+    </div>
+    <p class="masthead-badge" id="dealBadge">Deals<br>checked today</p>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <noscript><p class="notice">This deal finder needs JavaScript to search, filter, and sort the deals.</p></noscript>
+
+  <section id="listView">
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search deals, stores, categories" aria-label="Search deals" autocomplete="off">
+      <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+      <div class="filters">
+        <label>Store
+          <select id="storeFilter" aria-label="Filter by store"></select>
+        </label>
+        <label>Discount
+          <select id="discountFilter" aria-label="Filter by discount">
+            <option value="0">Any discount</option>
+            <option value="20">20% or more</option>
+            <option value="30">30% or more</option>
+            <option value="40">40% or more</option>
+            <option value="50">50% or more</option>
+          </select>
+        </label>
+        <label>Sort
+          <select id="sortSelect" aria-label="Sort deals">
+            <option value="discount">Biggest discount</option>
+            <option value="saving">Biggest saving</option>
+            <option value="priceAsc">Lowest price</option>
+            <option value="priceDesc">Highest price</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <section id="topDeals" aria-label="Today's top deals"></section>
+
+    <p class="count" id="count" aria-live="polite"></p>
+    <section id="grid" class="grid" aria-label="All deals"></section>
+    <p class="empty" id="empty" hidden>No deals match. Try a different search or filter.</p>
+  </section>
+
+  <section id="detailView" hidden></section>
+</main>
+
+<footer class="wrap foot">
+  <p id="footNote"></p>
+  <p class="fineprint">Prices were read at the named store or in a deals source naming that store on 27 Nov 2026. Prices can change; the store page is the final word. This site is an independent deal finder and is not affiliated with any store named here.</p>
+</footer>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
