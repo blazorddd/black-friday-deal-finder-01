@@ -98,9 +98,15 @@
     if (!f) return;
     var reader = new FileReader();
     reader.onload = function () {
-      msgBytes = new Uint8Array(reader.result);
+      var raw = new Uint8Array(reader.result);
+      // The delegation message is one line; a trailing newline in the file is
+      // not part of the message. Sign the message without trailing CR/LF,
+      // the same bytes the CLI signs.
+      var end = raw.length;
+      while (end > 0 && (raw[end - 1] === 10 || raw[end - 1] === 13)) end--;
+      msgBytes = raw.slice(0, end);
       var text = new TextDecoder('utf-8').decode(msgBytes);
-      document.getElementById('msgInfo').textContent = 'File dimuat: ' + f.name + ' (' + msgBytes.length + ' byte). Periksa isinya di bawah, harus sama persis dengan delegation.txt.';
+      document.getElementById('msgInfo').textContent = 'File dimuat: ' + f.name + ' (' + raw.length + ' byte, ' + msgBytes.length + ' byte yang ditandatangani setelah baris akhir dibersihkan). Periksa isinya di bawah, harus sama persis dengan delegation.txt.';
       var prev = document.getElementById('msgPreview');
       prev.style.display = 'block';
       prev.textContent = text;
