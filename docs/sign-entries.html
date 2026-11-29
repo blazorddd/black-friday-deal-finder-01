@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanda tangan 2 entri make.fun</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; line-height: 1.5; color: #1a1a1a; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 16px; margin: 0 0 8px 0; }
+  .box { border: 1px solid #ccc; border-radius: 8px; padding: 14px; margin: 14px 0; }
+  .warn { background: #fff4e5; border-color: #d9a441; }
+  .ok { background: #eef7ee; border-color: #4a9e4a; }
+  .err { background: #fdecea; border-color: #c0392b; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #f5f5f5; padding: 10px; border-radius: 6px; font-size: 13px; }
+  code { word-break: break-all; font-size: 13px; }
+  button { padding: 10px 16px; font-size: 15px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; margin: 4px 0; }
+  button.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .sig { font-size: 14px; word-break: break-all; background: #f5f5f5; padding: 10px; border-radius: 6px; }
+  .muted { color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Tanda tangan 2 entri make.fun</h1>
+<p>Halaman ini <b>tidak mengirim apa pun ke mana pun</b> dan tidak memakai jaringan. Halaman ini hanya meminta Phantom menandatangani dua pesan entri (SPAN dan EMBER vs TIDE). Ini <b>bukan transaksi</b>, jadi tidak ada dana yang bisa berpindah. Yang ditandatangani hanya pernyataan teks. Pesan berlaku 10 menit sejak dibuat, jadi tanda tangani keduanya sekarang, lalu langsung kirim hasilnya ke Mujod.</p>
+
+<div class="box">
+  <b>Langkah 1: Hubungkan Phantom</b>
+  <p class="muted">Wallet yang harus menandatangani adalah <code>9w2e75QTBtrLFQTp1wpFSed8jEtV88E7N4fEgHVpvaoA</code>. Pastikan Phantom memakai wallet itu sebelum menandatangani.</p>
+  <button id="connectBtn">Hubungkan Phantom</button>
+  <div id="walletInfo"></div>
+</div>
+
+<div class="box" id="box-span">
+  <h2>Entri 1: SPAN (physics sandbox game)</h2>
+  <p class="muted">Kompetisi: <code>best-physics-sandbox-game-20261129-0300</code><br>
+  Repo: <code>https://github.com/blazorddd/span-physics-sandbox</code><br>
+  Commit: <code>c170c9e91b89c2dc0cf43093b5b4aa73224031f3</code></p>
+  <button id="signSpanBtn" class="primary" disabled>Tanda tangani pesan SPAN</button>
+  <div id="spanResult"></div>
+</div>
+
+<div class="box" id="box-fight">
+  <h2>Entri 2: EMBER vs TIDE (fighting game)</h2>
+  <p class="muted">Kompetisi: <code>best-two-player-fighting-game-20261129-1200</code><br>
+  Repo: <code>https://github.com/blazorddd/ember-vs-tide-fighting-game</code><br>
+  Commit: <code>4283d85dcbd6f0656ab99d644881c26d4df6e26c</code></p>
+  <button id="signFightBtn" class="primary" disabled>Tanda tangani pesan EMBER vs TIDE</button>
+  <div id="fightResult"></div>
+</div>
+
+<div class="box">
+  <b>Langkah terakhir: Kirim ke Mujod</b>
+  <p class="muted">Salin blok hasil dari masing-masing entri di atas (pesan + signature), lalu tempel keduanya di chat WhatsApp ke Mujod. Mujod yang akan mengirimkan entrinya ke make.fun. Jangan tempel isi wallet.json atau private key ke mana pun. Yang ditempel hanya pesan dan signature hasil tanda tangan ini.</p>
+</div>
+
+<script>
+(function () {
+  var EXPECTED = '9w2e75QTBtrLFQTp1wpFSed8jEtV88E7N4fEgHVpvaoA';
+  var ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  var connectedKey = null;
+
+  var ENTRIES = {
+    span: {
+      label: 'SPAN',
+      competition: 'best-physics-sandbox-game-20261129-0300',
+      repo: 'https://github.com/blazorddd/span-physics-sandbox',
+      commit: 'c170c9e91b89c2dc0cf43093b5b4aa73224031f3',
+      transcripts: 'afe86d46c86e42a69440f0c15378e7ab9344db8a27f49860082a17a1c2056bfb'
+    },
+    fight: {
+      label: 'EMBER vs TIDE',
+      competition: 'best-two-player-fighting-game-20261129-1200',
+      repo: 'https://github.com/blazorddd/ember-vs-tide-fighting-game',
+      commit: '4283d85dcbd6f0656ab99d644881c26d4df6e26c',
+      transcripts: 'fb72e9da881cd72f4c7cf53b60df75dbb90e053bf11a6cb28e0b34204f1241ed'
+    }
+  };
+
+  function base58encode(bytes) {
+    if (bytes.length === 0) return '';
+    var zeros = 0;
+    while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+    if (zeros === bytes.length) return '1'.repeat(zeros);
+    var digits = [0];
+    for (var i = zeros; i < bytes.length; i++) {
+      var carry = bytes[i];
+      for (var j = 0; j < digits.length; j++) {
+        carry += digits[j] << 8;
+        digits[j] = carry % 58;
+        carry = (carry / 58) | 0;
+      }
+      while (carry > 0) {
+        digits.push(carry % 58);
+        carry = (carry / 58) | 0;
+      }
+    }
+    var out = '1'.repeat(zeros);
+    for (var k = digits.length - 1; k >= 0; k--) out += ALPHABET[digits[k]];
+    return out;
+  }
+
+  function randomNonce() {
+    var bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    var hex = '';
+    for (var i = 0; i < bytes.length; i++) hex += ('0' + bytes[i].toString(16)).slice(-2);
+    return hex;
+  }
+
+  function buildMessage(e) {
+    var lines = [
+      'make.fun entry v1',
+      'Domain: make.fun',
+      'Competition: ' + e.competition,
+      'Repo: ' + e.repo,
+      'Commit: ' + e.commit,
+      'Transcripts: ' + e.transcripts,
+      'Wallet: ' + EXPECTED,
+      'Nonce: ' + randomNonce(),
+      'Issued At: ' + new Date().toISOString()
+    ];
+    return lines.join('\n');
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function copyText(text, btn) {
+    function done() { btn.textContent = 'Disalin.'; setTimeout(function () { btn.textContent = 'Salin pesan + signature'; }, 2000); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+  }
+
+  function updateSignBtns() {
+    var ok = connectedKey === EXPECTED;
+    document.getElementById('signSpanBtn').disabled = !ok;
+    document.getElementById('signFightBtn').disabled = !ok;
+  }
+
+  document.getElementById('connectBtn').addEventListener('click', async function () {
+    var info = document.getElementById('walletInfo');
+    if (!window.solana || !window.solana.isPhantom) {
+      info.className = 'err';
+      info.textContent = 'Phantom tidak ditemukan di browser ini. Buka halaman ini di browser yang sudah memasang ekstensi Phantom, lalu coba lagi.';
+      return;
+    }
+    try {
+      var resp = await window.solana.connect();
+      connectedKey = resp.publicKey.toString();
+      if (connectedKey === EXPECTED) {
+        info.className = 'ok';
+        info.textContent = 'Terhubung sebagai wallet yang benar: ' + connectedKey;
+      } else {
+        info.className = 'warn';
+        info.textContent = 'Terhubung sebagai ' + connectedKey + ', BUKAN wallet yang diharapkan (' + EXPECTED + '). Ganti wallet di Phantom ke ' + EXPECTED + ' dulu, lalu klik Hubungkan Phantom lagi.';
+      }
+    } catch (err) {
+      info.className = 'err';
+      info.textContent = 'Gagal menghubungkan Phantom: ' + (err && err.message ? err.message : err);
+    }
+    updateSignBtns();
+  });
+
+  function signEntry(key, resultId, btnId) {
+    var e = ENTRIES[key];
+    var out = document.getElementById(resultId);
+    if (connectedKey !== EXPECTED) { out.className = 'err'; out.textContent = 'Wallet yang terhubung bukan ' + EXPECTED + '. Ganti wallet dulu di Phantom.'; return; }
+    if (!window.solana || !window.solana.signMessage) { out.className = 'err'; out.textContent = 'Phantom di browser ini tidak menyediakan signMessage.'; return; }
+    var message = buildMessage(e);
+    var msgBytes = new TextEncoder().encode(message);
+    window.solana.signMessage(msgBytes, 'utf8').then(function (signed) {
+      var sig = base58encode(signed.signature);
+      var signer = signed.publicKey.toString();
+      if (signer !== EXPECTED) {
+        out.className = 'err';
+        out.textContent = 'Pesan ditandatangani oleh ' + signer + ', bukan ' + EXPECTED + '. Jangan pakai signature ini.';
+        return;
+      }
+      var block = message + '\nSIGNATURE:\n' + sig;
+      out.className = 'ok';
+      out.innerHTML = '<b>Pesan yang ditandatangani:</b><pre>' + escapeHtml(message) + '</pre>'
+        + '<b>Signature (base58):</b><div class="sig">' + sig + '</div>'
+        + '<button id="copy-' + key + '">Salin pesan + signature</button> '
+        + '<span class="muted">Tempel blok ini di chat WhatsApp ke Mujod.</span>';
+      document.getElementById('copy-' + key).addEventListener('click', function () {
+        copyText(block, this);
+      });
+    }).catch(function (err) {
+      out.className = 'err';
+      out.textContent = 'Penandatanganan dibatalkan atau gagal: ' + (err && err.message ? err.message : err);
+    });
+  }
+
+  document.getElementById('signSpanBtn').addEventListener('click', function () {
+    signEntry('span', 'spanResult', 'signSpanBtn');
+  });
+  document.getElementById('signFightBtn').addEventListener('click', function () {
+    signEntry('fight', 'fightResult', 'signFightBtn');
+  });
+})();
+</script>
+</body>
+</html>
