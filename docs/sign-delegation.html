@@ -151,9 +151,14 @@
         return;
       }
       out.className = 'ok';
-      out.innerHTML = '<b>Signature (base58):</b><div class="sig" id="sigText">' + sig + '</div>'
+      var fullCmd = 'node cli/makefun.mjs delegate register --message "@delegation.txt" --signature "' + sig + '" --keypair C:\\Users\\lenovo\\makefun-secrets\\wallet.json';
+      out.innerHTML = '<b>Signature (base58, ' + sig.length + ' karakter):</b><div class="sig" id="sigText">' + sig + '</div>'
         + '<button id="copyBtn">Salin signature</button> '
-        + '<span class="muted">Ditandatangani oleh ' + signer + '.</span>';
+        + '<span class="muted">Ditandatangani oleh ' + signer + '.</span>'
+        + '<p><b>Perintah lengkap (sudah berisi signature yang benar):</b></p>'
+        + '<pre id="fullCmd">' + fullCmd.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</pre>'
+        + '<button id="copyCmdBtn" class="primary">Salin perintah lengkap</button> '
+        + '<span class="muted">Tempel perintah ini di PowerShell (jangan ketik manual, jangan pakai perintah lama dari tombol panah atas).</span>';
       document.getElementById('copyBtn').addEventListener('click', function () {
         var t = document.getElementById('sigText').textContent;
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -163,6 +168,17 @@
           ta.value = t; document.body.appendChild(ta); ta.select();
           document.execCommand('copy'); document.body.removeChild(ta);
           alert('Signature disalin.');
+        }
+      });
+      document.getElementById('copyCmdBtn').addEventListener('click', function () {
+        var t = document.getElementById('fullCmd').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(t).then(function () { alert('Perintah lengkap disalin. Tempel di PowerShell.'); });
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); document.body.removeChild(ta);
+          alert('Perintah lengkap disalin. Tempel di PowerShell.');
         }
       });
       document.getElementById('nextBox').style.display = 'block';
