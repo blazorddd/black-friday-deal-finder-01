@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanda tangan pesan delegasi make.fun</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; line-height: 1.5; color: #1a1a1a; }
+  h1 { font-size: 20px; }
+  .box { border: 1px solid #ccc; border-radius: 8px; padding: 14px; margin: 14px 0; }
+  .warn { background: #fff4e5; border-color: #d9a441; }
+  .ok { background: #eef7ee; border-color: #4a9e4a; }
+  .err { background: #fdecea; border-color: #c0392b; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #f5f5f5; padding: 10px; border-radius: 6px; font-size: 13px; }
+  code { word-break: break-all; font-size: 13px; }
+  button { padding: 10px 16px; font-size: 15px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; margin: 4px 0; }
+  button.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .sig { font-size: 14px; word-break: break-all; background: #f5f5f5; padding: 10px; border-radius: 6px; }
+  .muted { color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Tanda tangan pesan delegasi make.fun</h1>
+<p>Halaman ini <b>tidak mengirim apa pun ke mana pun</b> dan tidak memakai jaringan. Halaman ini hanya meminta Phantom menandatangani pesan delegasi yang kamu muat dari file <code>delegation.txt</code>. Ini <b>bukan transaksi</b>, jadi tidak ada dana yang bisa berpindah. Yang ditandatangani hanya sebuah pernyataan teks.</p>
+
+<div class="box">
+  <b>Langkah 1: Muat file delegation.txt</b>
+  <p class="muted">Pilih file <code>delegation.txt</code> dari folder kit (C:\makefun\black-friday-deal-finder-01\black-friday-deal-finder-01-kit). Isi file dibaca persis apa adanya, tanpa diubah.</p>
+  <input type="file" id="fileInput" accept=".txt">
+  <div id="msgInfo" class="muted"></div>
+  <pre id="msgPreview" style="display:none"></pre>
+</div>
+
+<div class="box">
+  <b>Langkah 2: Hubungkan Phantom</b>
+  <p class="muted">Wallet yang harus menandatangani adalah <code>9w2e75QTBtrLFQTp1wpFSed8jEtV88E7N4fEgHVpvaoA</code>. Pastikan Phantom memakai wallet itu sebelum menandatangani.</p>
+  <button id="connectBtn">Hubungkan Phantom</button>
+  <div id="walletInfo"></div>
+</div>
+
+<div class="box">
+  <b>Langkah 3: Tanda tangani pesannya</b>
+  <p class="muted">Phantom akan menampilkan isi pesan untuk kamu periksa. Periksa bahwa isinya sama dengan isi <code>delegation.txt</code>, lalu setujui.</p>
+  <button id="signBtn" class="primary" disabled>Tanda tangani pesan</button>
+  <div id="signResult"></div>
+</div>
+
+<div class="box" id="nextBox" style="display:none">
+  <b>Langkah 4: Daftarkan delegasinya</b>
+  <p>Salin signature di atas, lalu jalankan di PowerShell (di folder kit yang sama):</p>
+  <pre>node cli/makefun.mjs delegate register --message "@delegation.txt" --signature "&lt;signature yang kamu salin&gt;" --keypair C:\Users\lenovo\makefun-secrets\wallet.json</pre>
+  <p class="muted">Jangan tempel isi wallet.json atau private key ke mana pun. Yang ditempel ke perintah di atas hanya signature hasil tanda tangan ini.</p>
+</div>
+
+<script>
+(function () {
+  var EXPECTED = '9w2e75QTBtrLFQTp1wpFSed8jEtV88E7N4fEgHVpvaoA';
+  var ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  var msgBytes = null;
+  var connectedKey = null;
+
+  function base58encode(bytes) {
+    if (bytes.length === 0) return '';
+    var zeros = 0;
+    while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+    if (zeros === bytes.length) return '1'.repeat(zeros);
+    var digits = [0];
+    for (var i = zeros; i < bytes.length; i++) {
+      var carry = bytes[i];
+      for (var j = 0; j < digits.length; j++) {
+        carry += digits[j] << 8;
+        digits[j] = carry % 58;
+        carry = (carry / 58) | 0;
+      }
+      while (carry > 0) {
+        digits.push(carry % 58);
+        carry = (carry / 58) | 0;
+      }
+    }
+    var out = '1'.repeat(zeros);
+    for (var k = digits.length - 1; k >= 0; k--) out += ALPHABET[digits[k]];
+    return out;
+  }
+
+  function setBox(id, cls, html) {
+    var el = document.getElementById(id);
+    el.className = cls;
+    el.innerHTML = html;
+  }
+
+  function updateSignBtn() {
+    document.getElementById('signBtn').disabled = !(msgBytes && connectedKey === EXPECTED);
+  }
+
+  document.getElementById('fileInput').addEventListener('change', function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      msgBytes = new Uint8Array(reader.result);
+      var text = new TextDecoder('utf-8').decode(msgBytes);
+      document.getElementById('msgInfo').textContent = 'File dimuat: ' + f.name + ' (' + msgBytes.length + ' byte). Periksa isinya di bawah, harus sama persis dengan delegation.txt.';
+      var prev = document.getElementById('msgPreview');
+      prev.style.display = 'block';
+      prev.textContent = text;
+      updateSignBtn();
+    };
+    reader.onerror = function () {
+      setBox('msgInfo', 'err', 'Gagal membaca file. Coba lagi.');
+    };
+    reader.readAsArrayBuffer(f);
+  });
+
+  document.getElementById('connectBtn').addEventListener('click', async function () {
+    var info = document.getElementById('walletInfo');
+    if (!window.solana || !window.solana.isPhantom) {
+      info.className = 'err';
+      info.textContent = 'Phantom tidak ditemukan di browser ini. Buka halaman ini di browser yang sudah memasang ekstensi Phantom, lalu coba lagi.';
+      return;
+    }
+    try {
+      var resp = await window.solana.connect();
+      connectedKey = resp.publicKey.toString();
+      if (connectedKey === EXPECTED) {
+        info.className = 'ok';
+        info.textContent = 'Terhubung sebagai wallet yang benar: ' + connectedKey;
+      } else {
+        info.className = 'warn';
+        info.textContent = 'Terhubung sebagai ' + connectedKey + ', BUKAN wallet yang diharapkan (' + EXPECTED + '). Ganti wallet di Phantom ke ' + EXPECTED + ' dulu, lalu klik Hubungkan Phantom lagi.';
+      }
+    } catch (e) {
+      info.className = 'err';
+      info.textContent = 'Gagal menghubungkan Phantom: ' + (e && e.message ? e.message : e);
+    }
+    updateSignBtn();
+  });
+
+  document.getElementById('signBtn').addEventListener('click', async function () {
+    var out = document.getElementById('signResult');
+    if (!msgBytes) { out.className = 'err'; out.textContent = 'Muat dulu file delegation.txt (Langkah 1).'; return; }
+    if (connectedKey !== EXPECTED) { out.className = 'err'; out.textContent = 'Wallet yang terhubung bukan ' + EXPECTED + '. Ganti wallet dulu di Phantom.'; return; }
+    if (!window.solana || !window.solana.signMessage) { out.className = 'err'; out.textContent = 'Phantom di browser ini tidak menyediakan signMessage.'; return; }
+    try {
+      var signed = await window.solana.signMessage(msgBytes, 'utf8');
+      var sig = base58encode(signed.signature);
+      var signer = signed.publicKey.toString();
+      if (signer !== EXPECTED) {
+        out.className = 'err';
+        out.textContent = 'Pesan ditandatangani oleh ' + signer + ', bukan ' + EXPECTED + '. Jangan pakai signature ini.';
+        return;
+      }
+      out.className = 'ok';
+      out.innerHTML = '<b>Signature (base58):</b><div class="sig" id="sigText">' + sig + '</div>'
+        + '<button id="copyBtn">Salin signature</button> '
+        + '<span class="muted">Ditandatangani oleh ' + signer + '.</span>';
+      document.getElementById('copyBtn').addEventListener('click', function () {
+        var t = document.getElementById('sigText').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(t).then(function () { alert('Signature disalin.'); });
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); document.body.removeChild(ta);
+          alert('Signature disalin.');
+        }
+      });
+      document.getElementById('nextBox').style.display = 'block';
+    } catch (e) {
+      out.className = 'err';
+      out.textContent = 'Penandatanganan dibatalkan atau gagal: ' + (e && e.message ? e.message : e);
+    }
+  });
+})();
+</script>
+</body>
+</html>
